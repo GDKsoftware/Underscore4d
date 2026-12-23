@@ -64,3 +64,9 @@ range
 ## Extra functions
 * Join
 
+## Behaviour to know
+
+* **Results**: a function that returns a `TList` creates a new list that the caller has to free. The list never owns the objects in it.
+* **Zip**: the first list determines the number of rows. Extra items in the other lists are ignored; a list with fewer items raises an `EArgumentOutOfRangeException`. The rows of a `TList` result are new lists as well: free every row first, then the result.
+* **Min** and **Max**: raise an `ENotSupportedException` on an empty list. When several items share the lowest or highest value, the first one is returned.
+* **Join**: puts the separator between all items, including empty strings.
