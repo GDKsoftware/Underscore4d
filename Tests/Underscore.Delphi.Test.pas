@@ -126,7 +126,7 @@ begin
 
   Intersected := _.Intersection<Integer>(ListOne, ListTwo);
 
-  Assert.AreEqual(0, Intersected.Count);
+  Assert.AreEqual(0, Integer(Intersected.Count));
 end;
 
 procedure TUnderscoreDelphiTest.EveryFalse;
@@ -201,7 +201,7 @@ begin
 
   Intersected := _.Intersection<Integer>(ListOne, ListTwo);
 
-  Assert.AreEqual(2, Intersected.Count);
+  Assert.AreEqual(2, Integer(Intersected.Count));
   Assert.IsTrue(Intersected.Contains(1));
   Assert.IsTrue(Intersected.Contains(2));
 end;
@@ -240,7 +240,7 @@ begin
       Result := Item.ToString;
     end);
 
-  Assert.AreEqual(ListTwo.Count, 0);
+  Assert.AreEqual(Integer(ListTwo.Count), 0);
 end;
 
 procedure TUnderscoreDelphiTest.Where;
@@ -260,7 +260,7 @@ begin
       Result := Value mod 2 = 0;
     end);
 
-  Assert.AreEqual(2, ListOut.Count);
+  Assert.AreEqual(2, Integer(ListOut.Count));
   Assert.IsTrue(ListOut.Contains(2));
   Assert.IsTrue(ListOut.Contains(10));
 end;
@@ -282,7 +282,7 @@ begin
       Result := Value mod 2 = 0;
     end);
 
-  Assert.AreEqual(2, ListOut.Count);
+  Assert.AreEqual(2, Integer(ListOut.Count));
   Assert.IsTrue(ListOut.Contains(2));
   Assert.IsTrue(ListOut.Contains(10));
 end;
@@ -300,7 +300,7 @@ begin
       Result := Item.ToString;
     end);
 
-  Assert.AreEqual(ListTwo.Count, 0);
+  Assert.AreEqual(Integer(ListTwo.Count), 0);
 end;
 
 procedure TUnderscoreDelphiTest.MapIntToStringList;
@@ -318,7 +318,7 @@ begin
       Result := Item.ToString;
     end);
 
-  Assert.AreEqual(ListTwo.Count, 2);
+  Assert.AreEqual(Integer(ListTwo.Count), 2);
   Assert.AreEqual(ListTwo[0], '1');
   Assert.AreEqual(ListTwo[1], '2');
 end;
@@ -364,7 +364,7 @@ begin
       Result := Item.ToString;
     end);
 
-  Assert.AreEqual(ListTwo.Count, 2);
+  Assert.AreEqual(Integer(ListTwo.Count), 2);
   Assert.AreEqual(ListTwo[0], '1');
   Assert.AreEqual(ListTwo[1], '2');
 end;
@@ -466,7 +466,7 @@ begin
   Lists[3].AddRange(['perry', 'mary', 'zeke']);
 
   ZippedList := _.Zip<Variant>(Lists);
-  Assert.AreEqual(3, ZippedList.Count);
+  Assert.AreEqual(3, Integer(ZippedList.Count));
 
   Assert.AreEqual('moe', VarToStr(ZippedList[0][0]));
   Assert.AreEqual('30', VarToStr(ZippedList[0][1]));
@@ -535,7 +535,7 @@ begin
 
   OutList := TEnumerable.OfType<Integer, Variant>(InList);
 
-  Assert.AreEqual(3, OutList.Count);
+  Assert.AreEqual(3, Integer(OutList.Count));
 end;
 
 procedure TUnderscoreDelphiTest.Difference;
@@ -557,7 +557,7 @@ begin
 
   ResultSet := _.Difference<Integer>(ListOne, ListTwo);
 
-  Assert.AreEqual(2, ResultSet.Count);
+  Assert.AreEqual(2, Integer(ResultSet.Count));
   Assert.IsTrue(ResultSet.Contains(101));
   Assert.IsTrue(ResultSet.Contains(10));
 end;
@@ -581,7 +581,7 @@ begin
 
   ResultSet := _.Union<Integer>(ListOne, ListTwo);
 
-  Assert.AreEqual(5, ResultSet.Count);
+  Assert.AreEqual(5, Integer(ResultSet.Count));
   Assert.IsTrue(ResultSet.Contains(101));
   Assert.IsTrue(ResultSet.Contains(2));
   Assert.IsTrue(ResultSet.Contains(1));
@@ -602,7 +602,7 @@ begin
 
   OutList := _.Uniq<Integer>(List);
 
-  Assert.AreEqual(3, OutList.Count);
+  Assert.AreEqual(3, Integer(OutList.Count));
   Assert.AreEqual(1, OutList[0]);
   Assert.AreEqual(4, OutList[1]);
   Assert.AreEqual(5, OutList[2]);
