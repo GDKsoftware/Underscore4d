@@ -80,6 +80,51 @@ type
 
     [Test]
     procedure MapDictionary;
+
+    [Test]
+    procedure MapReleasesResultWhenFunctionRaises;
+
+    [Test]
+    procedure MapEnumerableReleasesResultWhenFunctionRaises;
+
+    [Test]
+    procedure MapDictionaryReleasesResultWhenFunctionRaises;
+
+    [Test]
+    procedure FilterReleasesResultWhenPredicateRaises;
+
+    [Test]
+    procedure JoinKeepsEmptyStrings;
+
+    [Test]
+    procedure JoinWithFunctionKeepsEmptyStrings;
+
+    [Test]
+    procedure JoinEmptyList;
+
+    [Test]
+    procedure MinReturnsFirstItemWhenAllValuesAreHighest;
+
+    [Test]
+    procedure MaxReturnsFirstItemWhenAllValuesAreLowest;
+
+    [Test]
+    procedure MinEmptyListRaises;
+
+    [Test]
+    procedure MaxEmptyListRaises;
+
+    [Test]
+    procedure ZipLeavesRowsToCaller;
+
+    [Test]
+    procedure ZipIgnoresExtraItems;
+
+    [Test]
+    procedure ZipShorterListRaises;
+
+    [Test]
+    procedure MapCollection;
   end;
 {$else}
   TUnderscoreDelphiTest = class(TTestCase)
@@ -106,6 +151,17 @@ type
     procedure Max;
     procedure Uniq;
     procedure MapDictionary;
+    procedure MapReleasesResultWhenFunctionRaises;
+    procedure MapEnumerableReleasesResultWhenFunctionRaises;
+    procedure MapDictionaryReleasesResultWhenFunctionRaises;
+    procedure FilterReleasesResultWhenPredicateRaises;
+    procedure JoinKeepsEmptyStrings;
+    procedure JoinWithFunctionKeepsEmptyStrings;
+    procedure JoinEmptyList;
+    procedure MinReturnsFirstItemWhenAllValuesAreHighest;
+    procedure MaxReturnsFirstItemWhenAllValuesAreLowest;
+    procedure MinEmptyListRaises;
+    procedure MaxEmptyListRaises;
   end;
 
 type
@@ -132,12 +188,14 @@ uses
 uses
   Underscore.Delphi.Springless,
   Variants,
+  System.Classes,
   System.Generics.Collections,
   System.SysUtils;
 {$endif}
 
 type
   TIntPair = TPair<Integer, Integer>;
+  TIntfPair = TPair<Integer, IInterface>;
 
 { Functions used as callbacks }
 
@@ -183,6 +241,36 @@ function SomeValueOfRec(const Item: TMyRec): Integer;
 begin
   Result := Item.SomeValue;
 end;
+
+function KeepAssigned(const Value: IInterface): IInterface;
+begin
+  if not Assigned(Value) then
+    raise EArgumentException.Create('Value is not assigned');
+
+  Result := Value;
+end;
+
+function KeepAssignedValue(const Item: TIntfPair): IInterface;
+begin
+  Result := KeepAssigned(Item.Value);
+end;
+
+function IsAssigned(const Value: IInterface): Boolean;
+begin
+  Result := Assigned(KeepAssigned(Value));
+end;
+
+function KeepString(const Value: string): string;
+begin
+  Result := Value;
+end;
+
+{$ifndef FPC}
+function IndexOfItem(const Item: TCollectionItem): Integer;
+begin
+  Result := Item.Index;
+end;
+{$endif}
 
 { TUnderscoreDelphiTest }
 
@@ -577,6 +665,385 @@ begin
   Assert.AreEqual(C.Id, OutValue.Id);
   Assert.AreEqual(C.SomeValue, OutValue.SomeValue);
 end;
+
+procedure TUnderscoreDelphiTest.MapReleasesResultWhenFunctionRaises;
+var
+  Tracked: TInterfacedObject;
+  Reference: IInterface;
+  List: TList<IInterface>;
+  HasRaised: Boolean;
+begin
+  Tracked := TInterfacedObject.Create;
+  Reference := Tracked;
+  HasRaised := False;
+
+  List := TList<IInterface>.Create;
+  try
+    List.Add(Reference);
+    List.Add(nil);
+
+    try
+      _.Map<IInterface, IInterface>(List, KeepAssigned);
+    except
+      on EArgumentException do
+        HasRaised := True;
+    end;
+
+    Assert.IsTrue(HasRaised);
+    Assert.AreEqual(2, Tracked.RefCount);
+  finally
+    List.Free;
+  end;
+end;
+
+procedure TUnderscoreDelphiTest.MapEnumerableReleasesResultWhenFunctionRaises;
+var
+  Tracked: TInterfacedObject;
+  Reference: IInterface;
+  List: TQueue<IInterface>;
+  HasRaised: Boolean;
+begin
+  Tracked := TInterfacedObject.Create;
+  Reference := Tracked;
+  HasRaised := False;
+
+  List := TQueue<IInterface>.Create;
+  try
+    List.Enqueue(Reference);
+    List.Enqueue(nil);
+
+    try
+      _.Map<IInterface, IInterface>(List, KeepAssigned);
+    except
+      on EArgumentException do
+        HasRaised := True;
+    end;
+
+    Assert.IsTrue(HasRaised);
+    Assert.AreEqual(2, Tracked.RefCount);
+  finally
+    List.Free;
+  end;
+end;
+
+procedure TUnderscoreDelphiTest.MapDictionaryReleasesResultWhenFunctionRaises;
+var
+  Tracked: TInterfacedObject;
+  Reference: IInterface;
+  List: TDictionary<Integer, IInterface>;
+  Key: Integer;
+  HasRaised: Boolean;
+begin
+  Tracked := TInterfacedObject.Create;
+  Reference := Tracked;
+  HasRaised := False;
+
+  List := TDictionary<Integer, IInterface>.Create;
+  try
+    for Key := 1 to 20 do
+    begin
+      List.Add(Key, Reference);
+    end;
+    List.Add(21, nil);
+
+    try
+      _.Map<Integer, IInterface, IInterface>(List, KeepAssignedValue);
+    except
+      on EArgumentException do
+        HasRaised := True;
+    end;
+
+    Assert.IsTrue(HasRaised);
+    Assert.AreEqual(21, Tracked.RefCount);
+  finally
+    List.Free;
+  end;
+end;
+
+procedure TUnderscoreDelphiTest.FilterReleasesResultWhenPredicateRaises;
+var
+  Tracked: TInterfacedObject;
+  Reference: IInterface;
+  List: TList<IInterface>;
+  HasRaised: Boolean;
+begin
+  Tracked := TInterfacedObject.Create;
+  Reference := Tracked;
+  HasRaised := False;
+
+  List := TList<IInterface>.Create;
+  try
+    List.Add(Reference);
+    List.Add(nil);
+
+    try
+      _.Filter<IInterface>(List, IsAssigned);
+    except
+      on EArgumentException do
+        HasRaised := True;
+    end;
+
+    Assert.IsTrue(HasRaised);
+    Assert.AreEqual(2, Tracked.RefCount);
+  finally
+    List.Free;
+  end;
+end;
+
+procedure TUnderscoreDelphiTest.JoinKeepsEmptyStrings;
+var
+  List: TList<string>;
+begin
+  List := TList<string>.Create;
+  try
+    List.Add('');
+    List.Add('');
+    List.Add('a');
+    List.Add('');
+    List.Add('b');
+    List.Add('');
+
+    Assert.AreEqual(',,a,,b,', _.Join(List, ','));
+  finally
+    List.Free;
+  end;
+end;
+
+procedure TUnderscoreDelphiTest.JoinWithFunctionKeepsEmptyStrings;
+var
+  List: TList<string>;
+begin
+  List := TList<string>.Create;
+  try
+    List.Add('');
+    List.Add('');
+    List.Add('a');
+    List.Add('');
+    List.Add('b');
+    List.Add('');
+
+    Assert.AreEqual(',,a,,b,', _.Join<string>(List, KeepString, ','));
+  finally
+    List.Free;
+  end;
+end;
+
+procedure TUnderscoreDelphiTest.JoinEmptyList;
+var
+  List: TList<string>;
+begin
+  List := TList<string>.Create;
+  try
+    Assert.AreEqual('', _.Join(List, ','));
+  finally
+    List.Free;
+  end;
+end;
+
+procedure TUnderscoreDelphiTest.MinReturnsFirstItemWhenAllValuesAreHighest;
+var
+  List: TList<TMyRec>;
+  OutValue: TMyRec;
+begin
+  List := TList<TMyRec>.Create;
+  try
+    List.Add(TMyRec.New(1, High(Integer)));
+    List.Add(TMyRec.New(2, High(Integer)));
+
+    OutValue := _.Min<TMyRec>(List, SomeValueOfRec);
+
+    Assert.AreEqual(1, OutValue.Id);
+  finally
+    List.Free;
+  end;
+end;
+
+procedure TUnderscoreDelphiTest.MaxReturnsFirstItemWhenAllValuesAreLowest;
+var
+  List: TList<TMyRec>;
+  OutValue: TMyRec;
+begin
+  List := TList<TMyRec>.Create;
+  try
+    List.Add(TMyRec.New(1, Low(Integer)));
+    List.Add(TMyRec.New(2, Low(Integer)));
+
+    OutValue := _.Max<TMyRec>(List, SomeValueOfRec);
+
+    Assert.AreEqual(1, OutValue.Id);
+  finally
+    List.Free;
+  end;
+end;
+
+procedure TUnderscoreDelphiTest.MinEmptyListRaises;
+var
+  List: TList<TMyRec>;
+  HasRaised: Boolean;
+begin
+  HasRaised := False;
+
+  List := TList<TMyRec>.Create;
+  try
+    try
+      _.Min<TMyRec>(List, SomeValueOfRec);
+    except
+      on ENotSupportedException do
+        HasRaised := True;
+    end;
+
+    Assert.IsTrue(HasRaised);
+  finally
+    List.Free;
+  end;
+end;
+
+procedure TUnderscoreDelphiTest.MaxEmptyListRaises;
+var
+  List: TList<TMyRec>;
+  HasRaised: Boolean;
+begin
+  HasRaised := False;
+
+  List := TList<TMyRec>.Create;
+  try
+    try
+      _.Max<TMyRec>(List, SomeValueOfRec);
+    except
+      on ENotSupportedException do
+        HasRaised := True;
+    end;
+
+    Assert.IsTrue(HasRaised);
+  finally
+    List.Free;
+  end;
+end;
+
+{$ifndef FPC}
+procedure TUnderscoreDelphiTest.ZipLeavesRowsToCaller;
+var
+  Tracked: TInterfacedObject;
+  Reference: IInterface;
+  Lists: TObjectList<TList<IInterface>>;
+  Zipped: TList<TList<IInterface>>;
+  Rows: TObjectList<TList<IInterface>>;
+begin
+  Tracked := TInterfacedObject.Create;
+  Reference := Tracked;
+
+  Lists := TObjectList<TList<IInterface>>.Create;
+  try
+    Lists.Add(TList<IInterface>.Create);
+    Lists.Add(TList<IInterface>.Create);
+    Lists[0].Add(Reference);
+    Lists[1].Add(Reference);
+
+    Zipped := _.Zip<IInterface>(Lists);
+    Assert.AreEqual(5, Tracked.RefCount);
+
+    Rows := TObjectList<TList<IInterface>>.Create;
+    try
+      Rows.AddRange(Zipped);
+      Zipped.Free;
+      Assert.AreEqual(5, Tracked.RefCount);
+    finally
+      Rows.Free;
+    end;
+
+    Assert.AreEqual(3, Tracked.RefCount);
+  finally
+    Lists.Free;
+  end;
+end;
+
+procedure TUnderscoreDelphiTest.ZipIgnoresExtraItems;
+var
+  Lists: TObjectList<TList<Integer>>;
+  Zipped: TList<TList<Integer>>;
+  Row: TList<Integer>;
+begin
+  Lists := TObjectList<TList<Integer>>.Create;
+  try
+    Lists.Add(TList<Integer>.Create);
+    Lists.Add(TList<Integer>.Create);
+    Lists[0].Add(1);
+    Lists[1].AddRange([3, 4]);
+
+    Zipped := _.Zip<Integer>(Lists);
+    try
+      Assert.AreEqual(1, Integer(Zipped.Count));
+      Assert.AreEqual(2, Integer(Zipped[0].Count));
+      Assert.AreEqual(1, Zipped[0][0]);
+      Assert.AreEqual(3, Zipped[0][1]);
+    finally
+      for Row in Zipped do
+      begin
+        Row.Free;
+      end;
+
+      Zipped.Free;
+    end;
+  finally
+    Lists.Free;
+  end;
+end;
+
+procedure TUnderscoreDelphiTest.ZipShorterListRaises;
+var
+  Tracked: TInterfacedObject;
+  Reference: IInterface;
+  Lists: TObjectList<TList<IInterface>>;
+  HasRaised: Boolean;
+begin
+  Tracked := TInterfacedObject.Create;
+  Reference := Tracked;
+  HasRaised := False;
+
+  Lists := TObjectList<TList<IInterface>>.Create;
+  try
+    Lists.Add(TList<IInterface>.Create);
+    Lists.Add(TList<IInterface>.Create);
+    Lists[0].AddRange([Reference, Reference]);
+    Lists[1].Add(Reference);
+
+    try
+      _.Zip<IInterface>(Lists);
+    except
+      on EArgumentOutOfRangeException do
+        HasRaised := True;
+    end;
+
+    Assert.IsTrue(HasRaised);
+    Assert.AreEqual(4, Tracked.RefCount);
+  finally
+    Lists.Free;
+  end;
+end;
+
+procedure TUnderscoreDelphiTest.MapCollection;
+var
+  Collection: TCollection;
+  Mapped: TList<Integer>;
+begin
+  Collection := TCollection.Create(TCollectionItem);
+  try
+    Collection.Add;
+    Collection.Add;
+
+    Mapped := _.Map<TCollectionItem, Integer>(Collection, IndexOfItem);
+    try
+      Assert.AreEqual(2, Integer(Mapped.Count));
+      Assert.AreEqual(0, Mapped[0]);
+      Assert.AreEqual(1, Mapped[1]);
+    finally
+      Mapped.Free;
+    end;
+  finally
+    Collection.Free;
+  end;
+end;
+{$endif}
 
 { TMyRec }
 

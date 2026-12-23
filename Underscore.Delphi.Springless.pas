@@ -40,6 +40,7 @@ type
     class function Reduce<V,U,T>(const Dic: TDictionary<V, U>; const ReduceFunc: _Func<T, TPair<V, U>, T>; const InitialValue: T): T; overload;
 
 {$ifndef FPC}
+    // The caller owns the rows as well as the result: free every row first, then the result.
     class function Zip<T>(const Lists: TList<TList<T>>): TList<TList<T>>; overload;
 {$endif}
 
@@ -75,9 +76,16 @@ var
   Item: T;
 begin
   Result := TList<S>.Create;
-  Result.Capacity := List.Count;
-  for Item in List do
-    Result.Add(MapFunc(Item));
+  try
+    Result.Capacity := List.Count;
+    for Item in List do
+    begin
+      Result.Add(MapFunc(Item));
+    end;
+  except
+    Result.Free;
+    raise;
+  end;
 end;
 
 class function _.Map<T, S>(const List: TEnumerable<T>; const MapFunc: _Func<T, S>): TList<S>;
@@ -85,19 +93,32 @@ var
   Item: T;
 begin
   Result := TList<S>.Create;
-  for Item in List do
-    Result.Add(MapFunc(Item));
+  try
+    for Item in List do
+    begin
+      Result.Add(MapFunc(Item));
+    end;
+  except
+    Result.Free;
+    raise;
+  end;
 end;
 
 {$ifndef FPC}
 class function _.Map<T, S>(const List: TCollection; const MapFunc: _Func<T, S>): TList<S>;
 var
-  Item: TCollectionItem;
   Idx: Integer;
 begin
   Result := TList<S>.Create;
-  for Idx := 0 to List.Count - 1 do
-    Result.Add(MapFunc(List.Items[Idx] as T));
+  try
+    for Idx := 0 to List.Count - 1 do
+    begin
+      Result.Add(MapFunc(List.Items[Idx] as T));
+    end;
+  except
+    Result.Free;
+    raise;
+  end;
 end;
 {$endif}
 
@@ -106,10 +127,17 @@ var
   Item: TPair<T, V>;
 begin
   Result := TList<S>.Create;
-  Result.Capacity := List.Count;
+  try
+    Result.Capacity := List.Count;
 
-  for Item in List do
-    Result.Add(MapFunc(Item));
+    for Item in List do
+    begin
+      Result.Add(MapFunc(Item));
+    end;
+  except
+    Result.Free;
+    raise;
+  end;
 end;
 
 class function _.Every<T>(const List: TList<T>; const Predicate: _Predicate<T>): Boolean;
@@ -163,15 +191,19 @@ end;
 class function _.Join(const List: TList<string>; const Separator: string): string;
 var
   Value: string;
+  IsFirst: Boolean;
 begin
   Result := String.Empty;
+  IsFirst := True;
 
   for Value in List do
   begin
-    if Result.IsEmpty then
+    if IsFirst then
       Result := Value
     else
       Result := Result + Separator + Value;
+
+    IsFirst := False;
   end;
 end;
 
@@ -179,16 +211,20 @@ class function _.Join<T>(const List: TList<T>; const JoinFunc: _Func<T, string>;
 var
   Value: string;
   Item: T;
+  IsFirst: Boolean;
 begin
   Result := String.Empty;
+  IsFirst := True;
 
   for Item in List do
   begin
     Value := JoinFunc(Item);
-    if Result.IsEmpty then
+    if IsFirst then
       Result := Value
     else
       Result := Result + Separator + Value;
+
+    IsFirst := False;
   end;
 end;
 
@@ -197,12 +233,17 @@ var
   Item: T;
 begin
   Result := TList<T>.Create;
-  Result.Capacity := List.Count;
+  try
+    Result.Capacity := List.Count;
 
-  for Item in List do
-  begin
-    if Predicate(Item) then
-      Result.Add(Item);
+    for Item in List do
+    begin
+      if Predicate(Item) then
+        Result.Add(Item);
+    end;
+  except
+    Result.Free;
+    raise;
   end;
 end;
 
@@ -321,22 +362,32 @@ var
   List: TList<T>;
   Idx: Integer;
 begin
-  Result := TList<TList<T>>.Create();
+  Result := TList<TList<T>>.Create;
+  try
+    if Lists.Count = 0 then
+      Exit;
 
-  if Lists.Count = 0 then
-    Exit;
-
-  Result.Capacity := Lists[0].Count;
-
-  for List in Lists do
-  begin
+    Result.Capacity := Lists[0].Count;
     for Idx := 0 to Lists[0].Count - 1 do
     begin
-      if Idx >= Result.Count then
-        Result.Add(TList<T>.Create);
-
-      Result[Idx].Add(List[Idx]);
+      Result.Add(TList<T>.Create);
     end;
+
+    for List in Lists do
+    begin
+      for Idx := 0 to Result.Count - 1 do
+      begin
+        Result[Idx].Add(List[Idx]);
+      end;
+    end;
+  except
+    for List in Result do
+    begin
+      List.Free;
+    end;
+
+    Result.Free;
+    raise;
   end;
 end;
 {$endif}
@@ -346,14 +397,17 @@ var
   Item: T;
   ItemValue: Integer;
   MinValue: Integer;
+  Idx: Integer;
 begin
-  MinValue := MaxInt;
-
   if List.Count = 0 then
     raise ENotSupportedException.Create('No items found');
 
-  for Item in List do
+  Result := List[0];
+  MinValue := ValueFunc(Result);
+
+  for Idx := 1 to List.Count - 1 do
   begin
+    Item := List[Idx];
     ItemValue := ValueFunc(Item);
     if ItemValue < MinValue then
     begin
@@ -368,14 +422,17 @@ var
   Item: T;
   ItemValue: Integer;
   MaxValue: Integer;
+  Idx: Integer;
 begin
-  MaxValue := -MaxInt;
-
   if List.Count = 0 then
     raise ENotSupportedException.Create('No items found');
 
-  for Item in List do
+  Result := List[0];
+  MaxValue := ValueFunc(Result);
+
+  for Idx := 1 to List.Count - 1 do
   begin
+    Item := List[Idx];
     ItemValue := ValueFunc(Item);
     if ItemValue > MaxValue then
     begin
